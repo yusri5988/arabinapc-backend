@@ -234,7 +234,9 @@ export default function AdminSupervisors() {
         );
     }
 
-    const supervisors = normalizeSupervisors(data);
+    const supervisors = [...normalizeSupervisors(data)].sort(
+        (a, b) => Number(b.balance ?? 0) - Number(a.balance ?? 0)
+    );
     const receiveBackBalance = receiveBackSupervisor ? Number(receiveBackSupervisor.balance ?? 0) : 0;
     const receiveBackLoading = receiveBackSupervisor && receivingBackSupervisorId === receiveBackSupervisor.id;
 

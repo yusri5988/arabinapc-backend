@@ -66,7 +66,7 @@ class AdminController extends Controller
             'name' => ['required', 'string'],
             'phone' => ['required', 'string', 'regex:/^\+?[0-9]{8,15}$/', 'unique:users,phone'],
             'password' => ['required', 'min:6'],
-            'department' => ['nullable', Rule::in(['Site', 'Human Resource', 'Sales Manager'])],
+            'department' => ['nullable', Rule::in(['Site', 'Human Resource', 'Sales Manager', 'Sales'])],
         ], [
             'phone.regex' => 'No telefon tidak sah.',
             'department.in' => 'Department tidak sah.',

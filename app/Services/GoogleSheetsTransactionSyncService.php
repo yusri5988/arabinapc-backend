@@ -8,6 +8,8 @@ class GoogleSheetsTransactionSyncService
 {
     private const DATE_COLUMN_INDICES = [2, 3];
 
+    private const BALANCE_COLUMN_INDEX = 9;
+
     private const SYNC_ID_INDEX = 17;
 
     private const SYNC_STATUS_INDEX = 18;
@@ -90,11 +92,23 @@ class GoogleSheetsTransactionSyncService
                 continue;
             }
 
-            if (($existing['values'][self::SYNC_STATUS_INDEX] ?? '') === 'Deleted') {
+            $rowNumber = $existing['row'];
+            $syncStatus = (string) ($existing['values'][self::SYNC_STATUS_INDEX] ?? '');
+            $balance = trim((string) ($existing['values'][self::BALANCE_COLUMN_INDEX] ?? ''));
+
+            // Deleted rows stay in the sheet for audit, but their old running balance is stale.
+            // Also clean up rows that were marked Deleted by an earlier sync before this fix.
+            if ($balance !== '') {
+                $updates[] = [
+                    'range' => $this->googleSheets->a1Range($tabName, "J{$rowNumber}"),
+                    'values' => [['']],
+                ];
+            }
+
+            if ($syncStatus === 'Deleted') {
                 continue;
             }
 
-            $rowNumber = $existing['row'];
             $updates[] = [
                 'range' => $this->googleSheets->a1Range($tabName, "S{$rowNumber}"),
                 'values' => [['Deleted']],

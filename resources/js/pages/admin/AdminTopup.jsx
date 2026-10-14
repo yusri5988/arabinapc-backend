@@ -66,7 +66,9 @@ export default function AdminTopup() {
         );
     }
 
-    const supervisors = normalizeSupervisors(data);
+    const supervisors = [...normalizeSupervisors(data)].sort(
+        (a, b) => Number(b.balance ?? 0) - Number(a.balance ?? 0)
+    );
 
     return (
         <div className="space-y-6">
