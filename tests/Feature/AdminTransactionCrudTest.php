@@ -11,6 +11,13 @@ class AdminTransactionCrudTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo(\Carbon\Carbon::parse('2024-01-15 12:00:00'));
+    }
+
     public function test_admin_can_create_topup_and_expense_transactions(): void
     {
         $admin = User::factory()->admin()->create();

@@ -489,7 +489,7 @@ export default function AdminAddExpense() {
             setOcrError('');
             setItemImageError('');
         } catch (err) {
-            const message = err.response?.data?.message || err.response?.data?.error || err.message || 'Error saving expense.';
+            const message = err.response?.data?.errors?.date?.[0] || err.response?.data?.message || err.response?.data?.error || err.message || 'Error saving expense.';
             toast.error(message);
         } finally {
             setLoading(false);
@@ -928,6 +928,9 @@ export default function AdminAddExpense() {
                                     onChange={(e) => setForm({ ...form, date: e.target.value })}
                                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3.5 text-base text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
                                 />
+                                <p className="mt-2 text-xs text-slate-500">
+                                    Use the same month and year as Date Created. Previous month is allowed only within the same Monday–Sunday week.
+                                </p>
                             </div>
                             <div>
                                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Amount (RM)</label>

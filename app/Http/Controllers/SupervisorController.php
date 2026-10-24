@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Transaction;
 use App\Models\User;
+use App\Rules\ExpenseDate;
 use App\Services\ActivityLogService;
 use App\Services\ExpenseItemImageService;
 use App\Services\ImageCompressionService;
@@ -67,7 +68,7 @@ class SupervisorController extends Controller
                 'details' => 'required|string',
                 'description' => 'required|string',
                 'site_id' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
-                'date' => 'required|date',
+                'date' => ['bail', 'required', 'date', new ExpenseDate],
                 'receipt_url' => 'nullable|string',
                 'receipt_urls' => 'nullable|array',
                 'receipt_urls.*' => 'string',

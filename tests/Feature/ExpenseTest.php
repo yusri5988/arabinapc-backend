@@ -11,6 +11,13 @@ class ExpenseTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo(\Carbon\Carbon::parse('2024-03-15 12:00:00'));
+    }
+
     public function test_supervisor_can_create_expense(): void
     {
         $supervisor = User::factory()->supervisor()->withBalance(500)->create();
@@ -83,6 +90,8 @@ class ExpenseTest extends TestCase
 
     public function test_expense_allows_negative_balance(): void
     {
+        $this->travelTo(\Carbon\Carbon::parse('2024-01-15 12:00:00'));
+
         $supervisor = User::factory()->supervisor()->withBalance(20)->create();
 
         Transaction::create([
@@ -134,6 +143,8 @@ class ExpenseTest extends TestCase
 
     public function test_expense_allowed_when_date_is_before_topup_if_current_balance_sufficient(): void
     {
+        $this->travelTo(\Carbon\Carbon::parse('2024-01-15 12:00:00'));
+
         $supervisor = User::factory()->supervisor()->withBalance(500)->create();
 
         Transaction::create([
@@ -175,6 +186,8 @@ class ExpenseTest extends TestCase
 
     public function test_expense_receipt_url_is_optional(): void
     {
+        $this->travelTo(\Carbon\Carbon::parse('2024-04-15 12:00:00'));
+
         $supervisor = User::factory()->supervisor()->withBalance(500)->create();
 
         Transaction::create([

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Transaction;
 use App\Models\User;
+use App\Rules\ExpenseDate;
 use App\Services\SupervisorBalanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -150,7 +151,7 @@ class TransactionController extends Controller
             'item_images' => ['nullable', 'array', 'max:4'],
             'item_images.*.url' => ['required_with:item_images', 'string'],
             'item_images.*.name' => ['required_with:item_images', 'string'],
-            'date' => ['required', 'date'],
+            'date' => ['bail', 'required', 'date', ...($request->input('type') === 'expense' ? [new ExpenseDate] : [])],
         ]);
 
         $transaction = DB::transaction(function () use ($request, $validated, $balanceService) {
@@ -215,7 +216,7 @@ class TransactionController extends Controller
             'item_images' => ['nullable', 'array', 'max:4'],
             'item_images.*.url' => ['required_with:item_images', 'string'],
             'item_images.*.name' => ['required_with:item_images', 'string'],
-            'date' => ['required', 'date'],
+            'date' => ['bail', 'required', 'date', ...($transaction->type === 'expense' ? [new ExpenseDate($transaction->created_at)] : [])],
         ]);
 
         $transaction = DB::transaction(function () use ($transaction, $validated, $balanceService) {

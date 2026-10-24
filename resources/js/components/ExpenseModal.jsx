@@ -537,7 +537,7 @@ export default function ExpenseModal({ isOpen, onClose, onRefresh, maxAmount, de
                 error: err.response?.data?.message || err.message,
                 status: err.response?.status,
             });
-            alert(err.response?.data?.message || 'Error saving data.');
+            alert(err.response?.data?.errors?.date?.[0] || err.response?.data?.message || 'Error saving data.');
         } finally {
             setLoading(false);
         }
@@ -931,6 +931,9 @@ export default function ExpenseModal({ isOpen, onClose, onRefresh, maxAmount, de
                                     onChange={e => setForm({...form, date: e.target.value})}
                                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3.5 text-base text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
                                 />
+                                <p className="mt-2 text-xs text-slate-500">
+                                    Use the same month and year as Date Created. Previous month is allowed only within the same Monday–Sunday week.
+                                </p>
                             </div>
                             <div>
                                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Amount (RM)</label>
