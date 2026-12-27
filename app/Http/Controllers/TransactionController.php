@@ -63,6 +63,7 @@ class TransactionController extends Controller
                     'name' => $transaction->user?->name,
                     'role' => $transaction->user?->role,
                     'department' => $transaction->user?->department,
+                    'is_archived' => $transaction->user?->trashed() ?? false,
                 ],
             ];
         });
@@ -137,7 +138,7 @@ class TransactionController extends Controller
         $validated = $request->validate([
             'supervisor_id' => [
                 'required',
-                Rule::exists('users', 'id')->where('role', 'supervisor'),
+                Rule::exists('users', 'id')->where('role', 'supervisor')->withoutTrashed(),
             ],
             'type' => ['required', Rule::in(['topup', 'expense'])],
             'amount' => ['required', 'numeric', 'min:0.01'],

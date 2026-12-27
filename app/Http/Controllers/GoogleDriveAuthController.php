@@ -51,7 +51,7 @@ class GoogleDriveAuthController extends Controller
         $client = new GoogleClient();
         $client->setClientId(config('filesystems.disks.google.clientId'));
         $client->setClientSecret(config('filesystems.disks.google.clientSecret'));
-        $client->setRedirectUri(env('GOOGLE_DRIVE_REDIRECT_URI'));
+        $client->setRedirectUri(config('filesystems.disks.google.redirectUri'));
         $client->setAccessType('offline');
         $client->setPrompt('consent');
         $client->addScope(GoogleDrive::DRIVE_FILE);

@@ -1,3 +1,4 @@
+import { compressItemPhoto } from '../../lib/compressItemPhoto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -389,7 +390,7 @@ export default function AdminAddExpense() {
         try {
             for (const file of filesToUpload) {
                 const formData = new FormData();
-                formData.append('item_image', file);
+                formData.append('item_image', await compressItemPhoto(file));
                 formData.append('site_id', siteId);
                 formData.append('supervisor_id', form.supervisor_id);
 
@@ -929,7 +930,7 @@ export default function AdminAddExpense() {
                                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3.5 text-base text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
                                 />
                                 <p className="mt-2 text-xs text-slate-500">
-                                    Use the same month and year as Date Created. Previous month is allowed only within the same Monday–Sunday week.
+                                    Use the same year as Date Created. Any month and day within that year is allowed.
                                 </p>
                             </div>
                             <div>

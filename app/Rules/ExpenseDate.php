@@ -20,19 +20,10 @@ class ExpenseDate implements ValidationRule
     {
         $date = CarbonImmutable::parse($value, $this->createdAt->timezone)->startOfDay();
 
-        if ($date->format('Y-m') === $this->createdAt->format('Y-m')) {
+        if ($date->year === $this->createdAt->year) {
             return;
         }
 
-        $previousMonth = $this->createdAt->startOfMonth()->subMonth();
-        $weekStart = $this->createdAt->startOfWeek(CarbonInterface::MONDAY);
-        $weekEnd = $this->createdAt->endOfWeek(CarbonInterface::SUNDAY);
-
-        if ($date->format('Y-m') === $previousMonth->format('Y-m')
-            && $date->betweenIncluded($weekStart, $weekEnd)) {
-            return;
-        }
-
-        $fail('Tarikh expense mesti dalam bulan dan tahun yang sama dengan Date Created. Bulan sebelumnya hanya dibenarkan jika dalam minggu yang sama (Isnin hingga Ahad).');
+        $fail('Tarikh expense mesti dalam tahun yang sama dengan Date Created.');
     }
 }

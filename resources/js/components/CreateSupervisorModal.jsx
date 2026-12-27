@@ -136,6 +136,7 @@ export default function CreateSupervisorModal({ isOpen, onClose, onSuccess }) {
                             <option value="Human Resource">Human Resource</option>
                             <option value="Sales Manager">Sales Manager</option>
                             <option value="Sales">Sales</option>
+                            <option value="Accounting">Accounting</option>
                         </select>
                     </div>
 

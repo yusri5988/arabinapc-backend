@@ -66,7 +66,7 @@ class AdminController extends Controller
             'name' => ['required', 'string'],
             'phone' => ['required', 'string', 'regex:/^\+?[0-9]{8,15}$/', 'unique:users,phone'],
             'password' => ['required', 'min:6'],
-            'department' => ['nullable', Rule::in(['Site', 'Human Resource', 'Sales Manager', 'Sales'])],
+            'department' => ['nullable', Rule::in(['Site', 'Human Resource', 'Sales Manager', 'Sales', 'Accounting'])],
         ], [
             'phone.regex' => 'No telefon tidak sah.',
             'department.in' => 'Department tidak sah.',
@@ -85,6 +85,36 @@ class AdminController extends Controller
         Cache::forget('ui:admin:dashboard');
 
         return response()->json($user, 201);
+    }
+
+    public function deleteStaff(User $supervisor, SupervisorBalanceService $balanceService, ActivityLogService $log)
+    {
+        DB::transaction(function () use ($supervisor, $balanceService, $log) {
+            $staff = User::withTrashed()->whereKey($supervisor->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless($staff->role === 'supervisor', 404);
+
+            if ($staff->trashed()) {
+                return;
+            }
+
+            abort_if(
+                $balanceService->calculate($staff->id) !== 0.0,
+                409,
+                'Settle this staff member’s petty cash balance to RM 0.00 before deleting.'
+            );
+
+            $staff->tokens()->delete();
+            $staff->delete();
+            $log->log('staff.delete', 'success', ['staff_id' => $staff->id]);
+        });
+
+        Cache::forget('ui:admin:supervisors');
+        Cache::forget('ui:admin:dashboard');
+        Cache::forget("ui:user:{$supervisor->id}");
+        Cache::forget("ui:supervisor:ledger:{$supervisor->id}");
+
+        return response()->noContent();
     }
 
     public function resetStaffPassword(User $supervisor)
@@ -115,7 +145,7 @@ class AdminController extends Controller
             $request->validate([
                 'supervisor_id' => [
                     'required',
-                    Rule::exists('users', 'id')->where('role', 'supervisor'),
+                    Rule::exists('users', 'id')->where('role', 'supervisor')->withoutTrashed(),
                 ],
                 'amount' => 'required|numeric|min:0.01',
                 'remark' => 'nullable|string|max:500',

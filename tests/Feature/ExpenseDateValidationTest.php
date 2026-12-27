@@ -20,15 +20,20 @@ class ExpenseDateValidationTest extends TestCase
             'same month, later date' => ['2026-10-21', '2026-10-31', true],
             'previous month, same week Monday' => ['2026-10-01', '2026-09-28', true],
             'previous month, same week Sunday submission' => ['2026-10-04', '2026-09-30', true],
-            'previous month, previous Sunday' => ['2026-10-01', '2026-09-27', false],
-            'previous month after Monday rollover' => ['2026-10-05', '2026-09-30', false],
-            'two months before creation' => ['2026-10-01', '2026-08-31', false],
-            'previous year, same week' => ['2027-01-01', '2026-12-28', true],
+            'previous month, previous Sunday' => ['2026-10-01', '2026-09-27', true],
+            'previous month after Monday rollover' => ['2026-10-05', '2026-09-30', true],
+            'two months before creation' => ['2026-10-01', '2026-08-31', true],
+            'first day of creation year' => ['2026-11-02', '2026-01-01', true],
+            'last day of creation year' => ['2026-11-02', '2026-12-31', true],
+            'previous year, same week' => ['2027-01-01', '2026-12-28', false],
             'previous year, previous week' => ['2027-01-01', '2026-12-27', false],
             'same month number, previous year' => ['2026-10-01', '2025-10-01', false],
             'leap day, same week' => ['2024-03-01', '2024-02-29', true],
-            'next month within same week' => ['2026-09-30', '2026-10-01', false],
+            'leap day, earlier month' => ['2024-11-02', '2024-02-29', true],
+            'next month within same week' => ['2026-09-30', '2026-10-01', true],
+            'next year, same week' => ['2026-12-31', '2027-01-01', false],
             'invalid date' => ['2026-10-01', '2026-02-30', false],
+            'invalid leap day' => ['2026-11-02', '2026-02-29', false],
         ];
 
         foreach (['staff', 'admin'] as $role) {
@@ -58,6 +63,9 @@ class ExpenseDateValidationTest extends TestCase
             $this->assertEquals(-10, (float) $supervisor->fresh()->balance);
         } else {
             $response->assertUnprocessable()->assertJsonValidationErrors('date');
+            if (substr($createdAt, 0, 4) !== substr($date, 0, 4)) {
+                $response->assertJsonPath('errors.date.0', 'Tarikh expense mesti dalam tahun yang sama dengan Date Created.');
+            }
             $this->assertDatabaseCount('transactions', 0);
             $this->assertEquals(0, (float) $supervisor->fresh()->balance);
         }
@@ -77,20 +85,25 @@ class ExpenseDateValidationTest extends TestCase
         $this->travelTo(Carbon::parse('2027-01-15 12:00:00'));
 
         $this->actingAs($admin)
-            ->putJson("/api/admin/transactions/{$expense->id}", $this->expensePayload('2026-09-28'))
+            ->putJson("/api/admin/transactions/{$expense->id}", $this->expensePayload('2026-01-01'))
             ->assertOk();
 
-        $this->assertSame('2026-09-28', $expense->fresh()->date->toDateString());
+        $this->assertSame('2026-01-01', $expense->fresh()->date->toDateString());
         $this->assertSame($createdAt, $expense->fresh()->created_at->toDateTimeString());
 
-        foreach (['2026-09-27', '2027-01-15'] as $date) {
+        $this->actingAs($admin)
+            ->putJson("/api/admin/transactions/{$expense->id}", $this->expensePayload('2026-12-31'))
+            ->assertOk();
+
+        foreach (['2025-12-31', '2027-01-15'] as $date) {
             $this->actingAs($admin)
                 ->putJson("/api/admin/transactions/{$expense->id}", $this->expensePayload($date))
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors('date');
         }
 
-        $this->assertSame('2026-09-28', $expense->fresh()->date->toDateString());
+        $this->assertSame('2026-12-31', $expense->fresh()->date->toDateString());
+        $this->assertSame($createdAt, $expense->fresh()->created_at->toDateTimeString());
     }
 
     public function test_topup_dates_are_not_restricted_by_expense_rule(): void

@@ -20,6 +20,8 @@ class ExpenseItemImageService
             return ExpenseItemImageDTO::failed('Gagal simpan gambar barang.');
         }
 
+        DriveSyncIndex::enqueue($storedPath);
+
         return ExpenseItemImageDTO::success(
             imageUrl: Storage::disk('public')->url($storedPath),
             fileName: $image->getClientOriginalName(),

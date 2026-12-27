@@ -1,3 +1,4 @@
+import { compressItemPhoto } from '../lib/compressItemPhoto';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -178,7 +179,7 @@ export default function AdminTransactionModal({ isOpen, onClose, onSaved, transa
             const uploaded = [];
             for (const file of files) {
                 const data = new FormData();
-                data.append('item_image', file);
+                data.append('item_image', await compressItemPhoto(file));
                 data.append('site_id', form.site_id.trim());
                 data.append('supervisor_id', form.supervisor_id);
                 const response = await api.post('/admin/process-item-image', data, {
@@ -297,7 +298,7 @@ export default function AdminTransactionModal({ isOpen, onClose, onSaved, transa
                             />
                             {isExpense && (
                                 <p className="mt-2 text-xs text-slate-500">
-                                    Use the same month and year as Date Created. Previous month is allowed only within the same Monday–Sunday week.
+                                    Use the same year as Date Created. Any month and day within that year is allowed.
                                 </p>
                             )}
                         </div>

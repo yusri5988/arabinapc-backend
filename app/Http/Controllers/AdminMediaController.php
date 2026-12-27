@@ -27,7 +27,7 @@ class AdminMediaController extends Controller
                 'site_id' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
                 'supervisor_id' => [
                     'required',
-                    Rule::exists('users', 'id')->where('role', 'supervisor'),
+                    Rule::exists('users', 'id')->where('role', 'supervisor')->withoutTrashed(),
                 ],
             ]);
 
@@ -147,7 +147,7 @@ class AdminMediaController extends Controller
                 'site_id' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
                 'supervisor_id' => [
                     'required',
-                    Rule::exists('users', 'id')->where('role', 'supervisor'),
+                    Rule::exists('users', 'id')->where('role', 'supervisor')->withoutTrashed(),
                 ],
             ]);
             $log->log('admin_item_image.validation', 'success', [

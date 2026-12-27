@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\GoogleDriveAuthenticationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -51,16 +52,7 @@ class GoogleDriveService
 
     public function exists(string $path): bool
     {
-        try {
-            return Storage::disk('google')->exists($this->normalizePath($path));
-        } catch (\Throwable $exception) {
-            Log::warning('Google Drive file exists check failed.', [
-                'path' => $this->normalizePath($path),
-                'message' => $exception->getMessage(),
-            ]);
-
-            return false;
-        }
+        return Storage::disk('google')->exists($this->normalizePath($path));
     }
 
     public function uploadPublicFile(string $sourcePath, ?string $drivePath = null): bool
@@ -100,6 +92,7 @@ class GoogleDriveService
 
                 throw new \RuntimeException('Google Drive storage returned false.');
             } catch (\Throwable $exception) {
+                GoogleDriveAuthenticationException::check($exception);
                 Log::warning('Google Drive sync upload failed.', [
                     'attempt' => $attempt,
                     'source_disk' => $sourceDisk,

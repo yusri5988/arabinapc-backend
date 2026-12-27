@@ -1,13 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-hot-toast';
 import api from '../../lib/axios';
 import { normalizeSupervisors } from '../../lib/normalize';
-import { Wallet, ArrowUpRight, Send, UserPlus, History, KeyRound, Loader2, FileDown, RotateCcw, X } from 'lucide-react';
+import { Wallet, ArrowUpRight, Send, UserPlus, History, KeyRound, Loader2, FileDown, RotateCcw, Trash2, X } from 'lucide-react';
 import CreateSupervisorModal from '../../components/CreateSupervisorModal';
+import DeleteStaffDialog from '../../components/DeleteStaffDialog';
 import SupervisorTopupModal from '../../components/SupervisorTopupModal';
 import { Link } from 'react-router-dom';
 
+const tableActionClass = 'inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition-colors active:scale-95';
+
+function DeleteStaffButton({ staff, onClick }) {
+    return (
+        <button
+            type="button"
+            aria-label={`Delete Staff: ${staff.name}`}
+            title="Delete Staff"
+            onClick={onClick}
+            className="inline-flex h-9 min-w-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-300 bg-rose-50 px-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100 lg:h-8 lg:px-0"
+        >
+            <Trash2 size={14} aria-hidden="true" />
+            <span className="lg:sr-only">Delete Staff</span>
+        </button>
+    );
+}
+
 export default function AdminSupervisors() {
+    const queryClient = useQueryClient();
     const [selectedSupervisor, setSelectedSupervisor] = useState(null);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [resettingSupervisorId, setResettingSupervisorId] = useState(null);
@@ -18,6 +38,8 @@ export default function AdminSupervisors() {
     const [receiveBackAmount, setReceiveBackAmount] = useState('');
     const [receiveBackError, setReceiveBackError] = useState('');
     const [exportingSupervisorId, setExportingSupervisorId] = useState(null);
+    const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+    const [deletingStaff, setDeletingStaff] = useState(false);
     const exportPollRef = useRef(null);
     const exportTimeoutRef = useRef(null);
     const receiveBackCancelRef = useRef(null);
@@ -87,6 +109,34 @@ export default function AdminSupervisors() {
             });
         } finally {
             setResettingSupervisorId(null);
+        }
+    };
+
+    const handleDeleteStaff = async () => {
+        if (!deleteConfirmation || deletingStaff) return;
+
+        const { staff, step } = deleteConfirmation;
+        if (step === 1) {
+            setDeleteConfirmation({ staff, step: 2 });
+            return;
+        }
+
+        setDeletingStaff(true);
+        try {
+            await api.delete(`/admin/supervisors/${staff.id}`);
+            toast.success(`${staff.name} was removed from active staff.`);
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['adminSupervisors'] }),
+                queryClient.invalidateQueries({ queryKey: ['adminExpensesSupervisors'] }),
+                queryClient.invalidateQueries({ queryKey: ['adminSupervisorsForFilter'] }),
+                queryClient.invalidateQueries({ queryKey: ['adminTransactions'] }),
+                queryClient.invalidateQueries({ queryKey: ['adminDashboard'] }),
+            ]);
+        } catch (err) {
+            toast.error(err.response?.data?.message || `Unable to delete ${staff.name}.`);
+        } finally {
+            setDeleteConfirmation(null);
+            setDeletingStaff(false);
         }
     };
 
@@ -253,6 +303,16 @@ export default function AdminSupervisors() {
                 onClose={() => setSelectedSupervisor(null)}
                 onSuccess={refetch}
             />
+            {deleteConfirmation && (
+                <DeleteStaffDialog
+                    key={deleteConfirmation.step}
+                    staff={deleteConfirmation.staff}
+                    final={deleteConfirmation.step === 2}
+                    pending={deletingStaff}
+                    onCancel={() => setDeleteConfirmation(null)}
+                    onConfirm={handleDeleteStaff}
+                />
+            )}
 
             {receiveBackSupervisor && (
                 <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm animate-in fade-in duration-300 md:items-center">
@@ -426,7 +486,7 @@ export default function AdminSupervisors() {
             )}
 
             {/* Mobile Card List */}
-            <div className="md:hidden space-y-3">
+            <div className="space-y-3 lg:hidden">
                 {supervisors.map((sv) => (
                     <div key={sv.id} className="bg-white border border-slate-200/60 p-5 rounded-[1.5rem] space-y-4 shadow-sm hover:shadow-md transition-shadow">
                         <div className="flex items-start justify-between gap-3">
@@ -487,6 +547,9 @@ export default function AdminSupervisors() {
                                 >
                                     {receivingBackSupervisorId === sv.id ? <Loader2 size={14} className="animate-spin" /> : 'Receive Back'}
                                 </button>
+                                <div className="col-span-2 flex justify-end">
+                                    <DeleteStaffButton staff={sv} onClick={() => setDeleteConfirmation({ staff: sv, step: 1 })} />
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -494,82 +557,81 @@ export default function AdminSupervisors() {
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block bg-white border border-slate-200/60 rounded-[2rem] overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                        <thead className="bg-slate-50/50 text-slate-400 text-xs uppercase tracking-widest font-bold border-b border-slate-100">
-                            <tr>
-                                <th className="px-6 py-5">Staff Member</th>
-                                <th className="px-6 py-5 text-center">Department</th>
-                                <th className="px-6 py-5">Phone Number</th>
-                                <th className="px-6 py-5 text-right">Balance (RM)</th>
-                                <th className="px-6 py-5 text-center">Action</th>
+            <div className="hidden overflow-hidden rounded-[2rem] border border-slate-200/60 bg-white shadow-sm lg:block">
+                <table className="w-full table-fixed text-left">
+                    <thead className="bg-slate-50/50 text-slate-400 text-xs uppercase tracking-widest font-bold border-b border-slate-100">
+                        <tr>
+                            <th className="w-[23%] px-3 py-4">Staff Member</th>
+                            <th className="w-[15%] px-2 py-4 text-center text-[11px] tracking-normal wrap-anywhere xl:text-xs xl:tracking-wide">Department</th>
+                            <th className="w-[14%] px-2 py-4">Phone Number</th>
+                            <th className="w-[12%] px-2 py-4 text-right">Balance (RM)</th>
+                            <th className="w-[36%] px-3 py-4 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100/80">
+                        {supervisors.map((sv) => (
+                            <tr key={sv.id} className="hover:bg-slate-50/50 transition-colors">
+                                <td className="px-3 py-3">
+                                    <div className="flex items-center gap-2">
+                                        <div className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 font-bold text-emerald-600 xl:flex">
+                                            {sv.name[0]}
+                                        </div>
+                                        <p className="min-w-0 wrap-anywhere text-sm font-bold text-slate-900">{sv.name}</p>
+                                    </div>
+                                </td>
+                                <td className="px-2 py-3 text-center">
+                                    <span className="inline-block max-w-full rounded-xl bg-slate-100 px-1.5 py-1 text-xs font-bold wrap-anywhere text-slate-500 uppercase">
+                                        {sv.department || 'Site'}
+                                    </span>
+                                </td>
+                                <td className="px-2 py-3 text-sm font-medium wrap-anywhere text-slate-500">{sv.phone}</td>
+                                <td className="px-2 py-3 text-right text-sm font-black wrap-anywhere text-slate-900 tabular-nums">{sv.balance}</td>
+                                <td className="px-3 py-3">
+                                    <div className="flex flex-wrap justify-end gap-1">
+                                        <Link
+                                            to={`/admin/supervisors/${sv.id}/transactions`}
+                                            className={`${tableActionClass} border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100`}
+                                        >
+                                            History
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedSupervisor(sv)}
+                                            className={`${tableActionClass} border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}
+                                        >
+                                            Send
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenReceiveBackConfirm(sv)}
+                                            disabled={!canReceiveBack(sv) || receivingBackSupervisorId === sv.id}
+                                            className={`${tableActionClass} border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40`}
+                                        >
+                                            {receivingBackSupervisorId === sv.id ? <Loader2 size={14} className="animate-spin" /> : 'Receive Back'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleResetStaffPassword(sv)}
+                                            disabled={resettingSupervisorId === sv.id}
+                                            className={`${tableActionClass} border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40`}
+                                        >
+                                            {resettingSupervisorId === sv.id ? <Loader2 size={14} className="animate-spin" /> : 'Reset'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleExportExcel(sv)}
+                                            disabled={exportingSupervisorId === sv.id}
+                                            className={`${tableActionClass} border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-40`}
+                                        >
+                                            {exportingSupervisorId === sv.id ? <Loader2 size={14} className="animate-spin" /> : 'Export'}
+                                        </button>
+                                        <DeleteStaffButton staff={sv} onClick={() => setDeleteConfirmation({ staff: sv, step: 1 })} />
+                                    </div>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100/80">
-                            {supervisors.map((sv) => (
-                                <tr key={sv.id} className="hover:bg-slate-50/50 transition-colors">
-                                    <td className="px-6 py-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                                                {sv.name[0]}
-                                            </div>
-                                            <span className="text-slate-900 font-bold">{sv.name}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4 text-center">
-                                        <span className="inline-flex items-center justify-center text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-slate-100 text-slate-500 whitespace-nowrap">
-                                            {sv.department || 'Site'}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-slate-500 font-medium">{sv.phone}</td>
-                                    <td className="px-6 py-4 text-right text-[15px] font-black text-slate-900">{sv.balance}</td>
-                                    <td className="px-6 py-4 text-center">
-                                        <div className="inline-flex items-center gap-2">
-                                            <Link
-                                                to={`/admin/supervisors/${sv.id}/transactions`}
-                                                className="w-[104px] h-9 rounded-xl font-bold text-xs inline-flex items-center justify-center transition-all border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95 whitespace-nowrap"
-                                            >
-                                                History
-                                            </Link>
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedSupervisor(sv)}
-                                                className="w-[104px] h-9 rounded-xl font-bold text-xs inline-flex items-center justify-center transition-all border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:scale-95 whitespace-nowrap"
-                                            >
-                                                Send
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOpenReceiveBackConfirm(sv)}
-                                                disabled={!canReceiveBack(sv) || receivingBackSupervisorId === sv.id}
-                                                className="w-[104px] h-9 rounded-xl font-bold text-xs inline-flex items-center justify-center transition-all border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 active:scale-95 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
-                                            >
-                                                {receivingBackSupervisorId === sv.id ? <Loader2 size={14} className="animate-spin" /> : 'Receive Back'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleResetStaffPassword(sv)}
-                                                disabled={resettingSupervisorId === sv.id}
-                                                className="w-[104px] h-9 rounded-xl font-bold text-xs inline-flex items-center justify-center transition-all border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 active:scale-95 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
-                                            >
-                                                {resettingSupervisorId === sv.id ? <Loader2 size={14} className="animate-spin" /> : 'Reset'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleExportExcel(sv)}
-                                                disabled={exportingSupervisorId === sv.id}
-                                                className="w-[104px] h-9 rounded-xl font-bold text-xs inline-flex items-center justify-center transition-all border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 active:scale-95 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
-                                            >
-                                                {exportingSupervisorId === sv.id ? <Loader2 size={14} className="animate-spin" /> : 'Export'}
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                        ))}
+                    </tbody>
+                </table>
             </div>
 
             {/* Mobile bottom nav spacer */}

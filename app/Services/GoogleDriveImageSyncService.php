@@ -3,93 +3,55 @@
 namespace App\Services;
 
 use App\DTOs\GoogleDriveImageSyncResultDTO;
+use App\Exceptions\GoogleDriveAuthenticationException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class GoogleDriveImageSyncService
 {
-    private const ROOTS = [
-        'receipts',
-        'expense-items',
-    ];
-
     public function __construct(
         private GoogleDriveService $googleDriveService,
+        private DriveSyncIndex $index = new DriveSyncIndex,
     ) {}
 
-    public function sync(): GoogleDriveImageSyncResultDTO
+    public function sync(bool $full = false): GoogleDriveImageSyncResultDTO
     {
-        $scanned = 0;
-        $uploaded = 0;
-        $skipped = 0;
+        $scanned = $uploaded = $skipped = 0;
         $failures = [];
+        $disk = Storage::disk('public');
 
-        foreach (self::ROOTS as $root) {
-            foreach ($this->localFiles($root) as $path) {
-                if (! $this->isSiteImagePath($path)) {
+        foreach ($this->index->due($full) as $file) {
+            $scanned++;
+            $path = $file->path;
+            try {
+                if (! $disk->fileExists($path)) {
+                    // Never delete the remote backup when a local file disappears.
+                    $this->index->complete($file, $file->signature ?? '');
+                    $skipped++;
                     continue;
                 }
 
-                $scanned++;
-
-                try {
-                    if ($this->googleDriveService->exists($path)) {
-                        $skipped++;
-
-                        continue;
-                    }
-
-                    if ($this->googleDriveService->uploadPublicFile($path, $path)) {
-                        $uploaded++;
-
-                        continue;
-                    }
-
-                    $failures[$path] = 'Upload returned false.';
-                } catch (\Throwable $exception) {
-                    $failures[$path] = $exception->getMessage();
+                $signature = $disk->size($path).':'.$disk->lastModified($path);
+                $changed = $file->signature !== null && $file->signature !== $signature;
+                if (! $changed && $this->googleDriveService->exists($path)) {
+                    $skipped++;
+                } elseif ($this->googleDriveService->uploadPublicFile($path, $path)) {
+                    $uploaded++;
+                } else {
+                    throw new \RuntimeException('Upload returned false.');
                 }
 
+                $this->index->complete($file, $signature);
+            } catch (\Throwable $exception) {
+                GoogleDriveAuthenticationException::check($exception);
+                $failures[$path] = $exception->getMessage();
                 Log::warning('Google Drive image sync failed for local file.', [
                     'path' => $path,
-                    'message' => $failures[$path],
+                    'message' => $exception->getMessage(),
                 ]);
             }
         }
 
-        return new GoogleDriveImageSyncResultDTO(
-            scanned: $scanned,
-            uploaded: $uploaded,
-            skipped: $skipped,
-            failures: $failures,
-        );
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function localFiles(string $root): array
-    {
-        try {
-            return Storage::disk('public')->allFiles($root);
-        } catch (\Throwable $exception) {
-            Log::warning('Google Drive image sync could not scan local folder.', [
-                'root' => $root,
-                'message' => $exception->getMessage(),
-            ]);
-
-            return [];
-        }
-    }
-
-    private function isSiteImagePath(string $path): bool
-    {
-        $path = trim(str_replace('\\', '/', $path), '/');
-        $parts = explode('/', $path);
-
-        return count($parts) >= 3
-            && in_array($parts[0], self::ROOTS, true)
-            && $parts[1] !== ''
-            && $parts[2] !== '';
+        return new GoogleDriveImageSyncResultDTO($scanned, $uploaded, $skipped, $failures);
     }
 }

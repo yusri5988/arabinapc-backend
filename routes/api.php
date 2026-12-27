@@ -38,14 +38,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/admin/transactions', [TransactionController::class, 'store']);
         Route::put('/admin/transactions/{transaction}', [TransactionController::class, 'update']);
         Route::delete('/admin/transactions/{transaction}', [TransactionController::class, 'destroy']);
-        Route::get('/admin/supervisors/{supervisor}/transactions', [TransactionController::class, 'supervisorHistory']);
+        Route::get('/admin/supervisors/{supervisor}/transactions', [TransactionController::class, 'supervisorHistory'])->withTrashed();
         Route::post('/admin/transactions/export-excel', [AdminController::class, 'exportAllTransactions']);
         Route::get('/admin/transactions/consolidated-report', [AdminController::class, 'consolidatedReportData']);
         Route::post('/admin/transactions/consolidated-report/export', [AdminController::class, 'exportConsolidatedReport']);
-        Route::post('/admin/supervisors/{supervisor}/export-excel', [AdminController::class, 'exportSupervisorExcel']);
+        Route::post('/admin/supervisors/{supervisor}/export-excel', [AdminController::class, 'exportSupervisorExcel'])->withTrashed();
         Route::get('/admin/export-status/{jobId}', [AdminController::class, 'exportStatus']);
         Route::get('/admin/export-download/{jobId}', [AdminController::class, 'exportDownload']);
         Route::post('/admin/supervisors', [AdminController::class, 'createSupervisor']);
+        Route::delete('/admin/supervisors/{supervisor}', [AdminController::class, 'deleteStaff'])->withTrashed();
         Route::post('/admin/supervisors/{supervisor}/reset-password', [AdminController::class, 'resetStaffPassword']);
         Route::post('/admin/supervisors/{supervisor}/receive-back', [AdminController::class, 'receiveBack']);
         Route::post('/admin/process-receipt', [AdminMediaController::class, 'processReceipt']);

@@ -15,7 +15,7 @@ class ExcelExportService
 {
     public function generate(int $supervisorId): array
     {
-        $supervisor = User::findOrFail($supervisorId);
+        $supervisor = User::withTrashed()->findOrFail($supervisorId);
 
         $transactions = Transaction::where('user_id', $supervisor->id)
             ->orderBy('date')

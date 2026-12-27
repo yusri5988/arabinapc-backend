@@ -51,6 +51,9 @@ class ReceiptProcessingService
             }
 
             $storedPath = $file->store($localPath, 'public');
+            if ($storedPath) {
+                DriveSyncIndex::enqueue($storedPath);
+            }
             $receiptUrl = Storage::disk('public')->url($storedPath);
             $mimeType = Storage::disk('public')->mimeType($storedPath) ?: ($file->getMimeType() ?: 'application/octet-stream');
             $isPdf = strtolower($file->getClientOriginalExtension()) === 'pdf' || $mimeType === 'application/pdf';

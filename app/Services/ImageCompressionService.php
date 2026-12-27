@@ -93,7 +93,9 @@ class ImageCompressionService
             $compressedContent = file_get_contents($tempPath);
             @unlink($tempPath);
 
-            Storage::disk($disk)->put($storedPath, $compressedContent);
+            if (Storage::disk($disk)->put($storedPath, $compressedContent) && $disk === 'public') {
+                DriveSyncIndex::enqueue($storedPath);
+            }
 
             $elapsed = microtime(true) - $startTime;
 

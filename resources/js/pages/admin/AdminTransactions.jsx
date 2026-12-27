@@ -387,7 +387,7 @@ export default function AdminTransactions() {
                 onClose={() => setViewingTransaction(null)}
                 onEdit={openEditModal}
                 onDelete={handleDelete}
-                canEdit={true}
+                canEdit={!viewingTransaction?.user?.is_archived}
             />
 
             <div className="flex items-center gap-2 border-b border-slate-200">
@@ -605,8 +605,8 @@ export default function AdminTransactions() {
                                             </p>
                                         </div>
                                     </div>
-                                    {tx.type === 'return_to_admin' ? (
-                                        <span className="text-[10px] text-slate-400 font-semibold">System record</span>
+                                    {tx.type === 'return_to_admin' || tx.user?.is_archived ? (
+                                        <span className="text-[10px] text-slate-400 font-semibold">{tx.user?.is_archived ? 'Archived staff' : 'System record'}</span>
                                     ) : (
                                         <div className="mt-4 grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()}>
                                             <button
@@ -696,9 +696,9 @@ export default function AdminTransactions() {
                                                 className="sticky right-0 z-10 bg-white px-4 py-4 shadow-[-8px_0_16px_-16px_rgba(15,23,42,0.35)] group-hover:bg-slate-50/95"
                                                 onClick={(e) => e.stopPropagation()}
                                             >
-                                                {tx.type === 'return_to_admin' ? (
+                                                {tx.type === 'return_to_admin' || tx.user?.is_archived ? (
                                                     <div className="flex justify-center">
-                                                        <span className="text-[10px] text-slate-400 font-semibold">System record</span>
+                                                        <span className="text-[10px] text-slate-400 font-semibold">{tx.user?.is_archived ? 'Archived staff' : 'System record'}</span>
                                                     </div>
                                                 ) : (
                                                     <div className="flex justify-end gap-2 whitespace-nowrap">

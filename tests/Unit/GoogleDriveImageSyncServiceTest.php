@@ -2,13 +2,17 @@
 
 namespace Tests\Unit;
 
+use App\Exceptions\GoogleDriveAuthenticationException;
 use App\Services\GoogleDriveImageSyncService;
 use App\Services\GoogleDriveService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class GoogleDriveImageSyncServiceTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_sync_uploads_site_receipt_and_expense_item_images(): void
     {
         Storage::fake('public');
@@ -68,6 +72,34 @@ class GoogleDriveImageSyncServiceTest extends TestCase
         $this->assertSame([
             ['expense-items/SITE2/item.jpg', 'expense-items/SITE2/item.jpg'],
         ], $driveService->uploaded);
+    }
+
+    public function test_sync_stops_on_first_wrapped_authentication_error(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('receipts/SITE1/a.jpg', 'a');
+        Storage::disk('public')->put('receipts/SITE1/b.jpg', 'b');
+
+        $drive = $this->mock(GoogleDriveService::class);
+        $drive->shouldReceive('exists')->once()->andThrow(
+            new \RuntimeException('Lookup failed', 0, new \RuntimeException('Unauthorized', 401))
+        );
+        $drive->shouldNotReceive('uploadPublicFile');
+
+        $this->expectException(GoogleDriveAuthenticationException::class);
+        (new GoogleDriveImageSyncService($drive))->sync();
+    }
+
+    public function test_upload_does_not_retry_when_drive_rejects_credentials(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('receipts/SITE1/a.jpg', 'a');
+        $disk = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+        $disk->shouldReceive('put')->once()->andThrow(new \RuntimeException('invalid_grant'));
+        Storage::set('google', $disk);
+
+        $this->expectException(GoogleDriveAuthenticationException::class);
+        (new GoogleDriveService)->uploadPublicFile('receipts/SITE1/a.jpg');
     }
 
     private function syncService(array $existing = [], array $failedUploads = []): array

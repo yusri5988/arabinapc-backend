@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Exceptions\GoogleDriveAuthenticationException;
+use App\Models\Transaction;
+use App\Services\SheetSyncChanges;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Storage;
 use Masbug\Flysystem\GoogleDriveAdapter;
@@ -36,21 +39,28 @@ class AppServiceProvider extends ServiceProvider
             return $user->role === 'developer';
         });
 
-        try {
-            Storage::extend('google', function ($app, $config) {
-                $client = new GoogleClient();
-                $client->setClientId($config['clientId']);
-                $client->setClientSecret($config['clientSecret']);
-                $client->refreshToken($config['refreshToken']);
+        Transaction::saved([SheetSyncChanges::class, 'mark']);
+        Transaction::deleted([SheetSyncChanges::class, 'mark']);
 
-                $service = new GoogleDrive($client);
-                $adapter = new GoogleDriveAdapter($service, $config['folderId'] ?? '/');
-                $driver = new Filesystem($adapter);
+        Storage::extend('google', function ($app, $config) {
+            if (empty($config['clientId']) || empty($config['clientSecret']) || empty($config['refreshToken'])) {
+                throw new GoogleDriveAuthenticationException;
+            }
 
-                return new \Illuminate\Filesystem\FilesystemAdapter($driver, $adapter);
-            });
-        } catch (\Exception $e) {
-            // Log or handle error if refresh token is missing/invalid
-        }
+            $client = new GoogleClient();
+            $client->setClientId($config['clientId']);
+            $client->setClientSecret($config['clientSecret']);
+            $token = $client->fetchAccessTokenWithRefreshToken($config['refreshToken']);
+            if (empty($token['access_token'])) {
+                throw new GoogleDriveAuthenticationException;
+            }
+
+            $service = new GoogleDrive($client);
+            $adapter = new GoogleDriveAdapter($service, $config['folderId'] ?? '/');
+
+            return new \Illuminate\Filesystem\FilesystemAdapter(
+                new Filesystem($adapter), $adapter, ['throw' => true]
+            );
+        });
     }
 }
